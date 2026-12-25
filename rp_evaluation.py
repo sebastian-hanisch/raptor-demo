@@ -150,14 +150,14 @@ FRONT_CASES = [("Stadtnetz, ohne Fußwege", dict(net="city", side=6, headway=10,
 
 
 def front_rows(cases=FRONT_CASES, seeds=C.SWEEP_SEEDS, pairs=C.PAIR_SAMPLES):
-    """Wie viele Fahrten lohnen sich? Front-Statistik je Netzart, Mittel über die Sweep-Netze."""
+    """Wie viele Fahrten lohnen sich? Front-Statistik je Netzart, Mittel über die Sweep-Netze; `rounds_max` ist kein Mittel, sondern die größte Rundenzahl über alle Netze und Paare."""
     rows = []
     for label, kw in cases:
         acc = []
         for sd in seeds:
             tt = make_timetable(seed=sd, **kw)
             acc.append(front_stats(tt, sample_pairs(tt, pairs, sd)))
-        rows.append({"label": label, **_mean(acc)})
+        rows.append({"label": label, **_mean(acc), "rounds_max": max(a["rounds_max"] for a in acc)})
     return rows
 
 

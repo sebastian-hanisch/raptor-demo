@@ -189,7 +189,7 @@ def test_experiments_run_on_demand():
         at.run()
         assert not at.exception, (key, [e.value for e in at.exception])
     text = " ".join(c.value for c in at.caption)
-    for needle in ("gibt es ohne Fußwege fast nie einen Zielkonflikt", "min mehr, weil bei seltenem Takt", "das Connection Scan liefert zudem nur die früheste Ankunft", "die Fronten sind in jedem Fall dieselben"):
+    for needle in ("gibt es ohne Fußwege selten einen Zielkonflikt", "höchstens 7", "Der Fußweg fängt den seltenen Takt auf", "Connection Scan liefert zudem nur die früheste Ankunft", "die Fronten sind in jedem Fall dieselben"):
         assert needle in text, needle
 
 

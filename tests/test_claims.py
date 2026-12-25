@@ -86,7 +86,25 @@ def test_walk_help_numbers_and_the_conflict_rows():
     assert (zero["multi"], w5["multi"], w10["multi"]) == pytest.approx((0.03, 0.58, 0.95), abs=0.005)                  # Hilfe: 3 / 58 / 95 %
     assert w10["front"] == pytest.approx(2.43, abs=0.005) and zero["trips"] == pytest.approx(1.72, abs=0.005) and w3["trips"] < 0.1 and all(r["reach"] == 1.0 for r in list(rows.values())[:5])
     assert [rows[k]["rounds_max"] for k in ("Stadtnetz, ohne Fußwege", "Stadtnetz, 3 min je Block zu Fuß", "Stadtnetz, 5 min je Block zu Fuß", "Stadtnetz, 10 min je Block zu Fuß")] == pytest.approx([4.0, 2.0, 3.0, 4.0], abs=0.05)
-    assert max(r["rounds_max"] for r in rows.values()) == pytest.approx(5.6, abs=0.05) and rows["Zufalls-Linien, 40 Halte"]["reach"] == pytest.approx(0.9, abs=0.005)
+    assert max(r["rounds_max"] for r in rows.values()) == 7 and rows["Zufalls-Linien, 40 Halte"]["reach"] == pytest.approx(0.9, abs=0.005)
+
+
+def test_rounds_max_is_the_largest_number_of_rounds_not_a_mean_of_maxima():
+    """App und README: "höchstens 7 Runden" - der größte Wert über alle Fahrpläne und Paare, nicht das (gerundete) Mittel der Maxima je Fahrplan (5,6 -> "6")."""
+    for label, kw in ev.FRONT_CASES:
+        rounds = []
+        for sd in C.SWEEP_SEEDS:
+            tt = T.make_timetable(seed=sd, **kw)
+            rounds += [alg.raptor(tt, s, t, dep).rounds for s, t, dep in ev.sample_pairs(tt, C.PAIR_SAMPLES, sd)]
+        assert ev.front_rows(cases=[(label, kw)])[0]["rounds_max"] == max(rounds), label
+
+
+def test_longer_headway_raises_the_share_of_conflicts_only_without_footpaths():
+    """README und App: ohne Fußwege 1,5 % (Takt 5) gegen 11 % (Takt 30), mit 5 min Fußweg 80 % gegen 26 %; ohne Fußwege steigt die Fahrzeit von 15,4 auf 31,6 min."""
+    share = {(w, h): ev.front_rows(cases=[("x", dict(net="city", side=6, headway=h, walk=w))])[0]["multi"] for w in (0, 5) for h in (5, 30)}
+    assert [share[k] for k in ((0, 5), (0, 30), (5, 5), (5, 30))] == pytest.approx([0.015, 0.11, 0.795, 0.255], abs=0.0005)
+    plain = {r["headway"]: r["journey"] for r in ev.headway_rows(headways=(5, 30), walk=0)}
+    assert (plain[5], plain[30]) == pytest.approx((15.355, 31.64), abs=0.005)
 
 
 # --- Experimente und die Tabelle "Wo die Annahmen enden" ------------------------------------------------------------------------------------------
@@ -96,7 +114,7 @@ def test_scan_experiment_numbers():
     assert (rows[("city", 4)]["raptor"], rows[("city", 4)]["csa"]) == pytest.approx((80.2, 75.2), abs=0.05)
     assert (rows[("city", 7)]["raptor"], rows[("city", 7)]["csa"], rows[("city", 7)]["stop_times"]) == pytest.approx((268.8, 366.4, 21853.3), abs=0.05)
     assert rows[("random", 80)]["raptor"] / rows[("random", 80)]["csa"] == pytest.approx(0.26, abs=0.005) and (rows[("random", 80)]["raptor"], rows[("random", 80)]["csa"]) == pytest.approx((211.9, 799.9), abs=0.05)
-    assert rows[("city", 4)]["csa"] < rows[("city", 4)]["raptor"] and all(r["raptor"] < 0.02 * r["stop_times"] for r in rows.values())            # kleines Netz: CSA leicht schneller; RAPTOR scannt winzigen Teil des Fahrplans
+    assert rows[("city", 4)]["csa"] < rows[("city", 4)]["raptor"] and all(r["raptor"] < 0.02 * r["stop_times"] for r in rows.values())            # kleines Netz: CSA scannt etwas weniger; RAPTOR scannt winzigen Teil des Fahrplans
 
 
 def test_range_experiment_numbers():

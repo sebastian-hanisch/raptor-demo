@@ -97,7 +97,7 @@ with st.expander("So funktioniert RAPTOR", expanded=True):
 2. **Runde 0:** wir stehen zur Abfahrtszeit am Start und dürfen einmal zu Fuß gehen. Jede erreichte Haltestelle bekommt eine früheste Ankunft $\\tau_0$.
 3. **Runde $k$:** für jede Linie, die einen in Runde $k-1$ verbesserten Halt bedient, wird sie ab dem frühesten solchen Halt abgefahren. An jedem Halt: (a) mit der Fahrt, in der man sitzt, ankommen und $\\tau_k$ verbessern, falls das besser ist als alles bisher; (b) prüfen, ob man an diesem Halt mit dem Stand der Vorrunde eine **frühere Fahrt** erreicht (Umsteigezeit beachten). Danach ein Fußweg von den verbesserten Halten aus. Je Halt führt RAPTOR dafür zwei Ankünfte: **zu Fuß** (man steigt sofort ein) und **mit einer Fahrt** (plus Umsteigezeit) - sonst ginge ein Anschluss verloren, den die spätere Fuß-Ankunft noch erreicht und die frühere Fahrt-Ankunft nicht.
 4. **Front:** die Ankunft am Ziel je Runde; nur Runden, die sie verbessern, sind Punkte der Pareto-Menge (Fahrten, Ankunft).
-5. **Bereichsabfrage:** alle Abfahrtszeiten eines Fensters, von der spätesten zur frühesten; die Labels der späteren Abfahrten bleiben erhalten und dienen als Schranke (man kann am Start warten).
+5. **Bereichsabfrage:** die Abfahrtszeiten eines Fensters (hier alle 5 Minuten; Delling u. a. nehmen die Abfahrtszeiten der Fahrten am Start), von der spätesten zur frühesten; die Labels der späteren Abfahrten bleiben erhalten und dienen als Schranke (man kann am Start warten).
         """
     )
 
@@ -264,7 +264,7 @@ else:
         st.success(f"✅ **Zielkonflikt: {F} Verbindungen auf der Front** - {front[0][0]} Fahrt{'en' if front[0][0] != 1 else ''}: Ankunft {C.hhmm(front[0][1])}, " + ", ".join(f"{front[i + 1][0]} Fahrten: {C.hhmm(front[i + 1][1])} ({gains[i]:g} min früher)" for i in range(F - 1)) + f". "
                    f"Die Bereichsabfrage zeigt in den nächsten {ev.WINDOW // 60} Stunden {m['range_steps']} verschiedene früheste Ankünfte (Stufen).")
     else:
-        st.info(f"ℹ️ Nur eine Verbindung auf der Front: {front[0][0]} Fahrt{'en' if front[0][0] != 1 else ''}, Ankunft {C.hhmm(front[0][1])} - jede weitere Fahrt würde die Ankunft nicht verbessern. Zielkonflikte entstehen bei Fußwegen, seltenem Takt oder Linien unterschiedlicher Geschwindigkeit (siehe Schnellstart).")
+        st.info(f"ℹ️ Nur eine Verbindung auf der Front: {front[0][0]} Fahrt{'en' if front[0][0] != 1 else ''}, Ankunft {C.hhmm(front[0][1])} - jede weitere Fahrt würde die Ankunft nicht verbessern. Wie oft es mehrere Punkte gibt, hängt im erzeugten Stadtnetz stark von den Fußwegen ab (6 × 6, Takt 10: 3 % der Paare ohne, 95 % mit 10 min je Block); von Takt 5 auf Takt 30 steigt der Anteil ohne Fußwege (1,5 % auf 11 %) und sinkt mit 5 min Fußweg (80 % auf 26 %).")
     c1, c2 = st.columns(2)
     c1.markdown("**Die Front am Ziel**")
     c1.plotly_chart(build_front(a, chosen), width="stretch", key="front_chart")
@@ -280,7 +280,7 @@ with st.expander("🔧 Wie wir das erreichen – RAPTOR und Connection Scan im V
         st.table({"Verfahren": ["RAPTOR (eine Abfahrtszeit)", "Connection Scan (Referenz)", f"Bereichsabfrage: gemeinsame Labels ({m['range_points']} Abfahrten)", f"Bereichsabfrage: {m['range_points']} unabhängige RAPTOR-Läufe"],
                   "Zähler": [f"{_num(m['scanned'])} Halte in {m['routes_scanned']} Linien-Scans", f"{_num(m['csa_scanned'])} Verbindungen", f"{_num(m['range_scanned'])} Halte", f"{_num(m['range_independent'])} Halte"],
                   "Laufzeit [ms]": [f"{a.seconds['raptor'] * 1000:.2f}", f"{a.seconds['csa'] * 1000:.2f}", f"{a.seconds['range'] * 1000:.1f}", "–"]})
-        st.caption(f"Der Fahrplan hat {m['routes']} Linien, {_num(m['trips'])} Fahrten und {_num(m['stop_times'])} Haltezeiten. Die Laufzeiten sind Messwerte dieses Laufs (reines Python, ein Lauf, schwankend). Das Connection Scan geht alle Verbindungen nach Abfahrtszeit durch, bis das Ziel erreicht ist, und liefert "
+        st.caption(f"Der Fahrplan hat {m['routes']} Linien, {_num(m['trips'])} Fahrten und {_num(m['stop_times'])} Haltezeiten. Die Laufzeiten sind Messwerte dieses Laufs (reines Python, ein Lauf, schwankend). Das Connection Scan geht alle Verbindungen nach Abfahrtszeit durch, bis das Ziel erreicht ist; das hier gebaute liefert "
                    f"nur die früheste Ankunft ({'stimmt' if m['exact'] else 'STIMMT NICHT'} mit dem letzten Punkt der Front überein), keine Front. Bei der Bereichsabfrage sind die Fronten je Abfahrt in jedem Fall dieselben wie bei unabhängigen Läufen.")
 
 st.markdown("---")
@@ -297,8 +297,9 @@ if st.session_state.get("fronts_on"):
     c1.plotly_chart(build_fronts(frows), width="stretch", key="fronts_chart")
     c2.table({"Netz": [r["label"].replace("Stadtnetz, ", "").replace(" je Block zu Fuß", " zu Fuß") for r in frows], "Mehr als 1 Punkt": [f"{r['multi']:.0%}" for r in frows], "Runden max": [f"{r['rounds_max']:.0f}" for r in frows]})
     a0, a5, a10 = frows[0], frows[2], frows[3]
-    st.caption(f"Zufällige Paare und Abfahrten (6:00 bis 14:00), Mittel über 5 Fahrpläne. Im 6 × 6-Stadtnetz gibt es ohne Fußwege fast nie einen Zielkonflikt ({a0['multi']:.0%} der Paare haben mehr als einen Punkt auf der Front; die schnellste Verbindung braucht im Mittel {a0['trips']:.1f} Fahrten): "
-               f"zwei Fahrten in L-Form sind fast immer die beste Antwort. Erst Fußwege schaffen Zielkonflikte: mit 5 min je Block {a5['multi']:.0%}, mit 10 min {a10['multi']:.0%} (im Mittel {a10['front']:.1f} Punkte). Die Zahl der Runden bleibt klein: höchstens {max(r['rounds_max'] for r in frows):.0f} in allen Netzarten - deshalb ist RAPTOR schnell.")
+    a3 = frows[1]
+    st.caption(f"Zufällige Paare und Abfahrten (6:00 bis 14:00), Mittel über 5 Fahrpläne. Im 6 × 6-Stadtnetz gibt es ohne Fußwege selten einen Zielkonflikt ({a0['multi']:.0%} der Paare haben mehr als einen Punkt auf der Front; die schnellste Verbindung braucht im Mittel {a0['trips']:.1f} Fahrten). "
+               f"Mit 3 min je Block zu Fuß sind es {a3['multi']:.0%}, mit 5 min {a5['multi']:.0%}, mit 10 min {a10['multi']:.0%} (im Mittel {a10['front']:.1f} Punkte). Die Zahl der Runden bleibt in den {len(frows) * len(C.SWEEP_SEEDS) * C.PAIR_SAMPLES} gemessenen Abfragen klein: höchstens {max(r['rounds_max'] for r in frows):.0f} (die Spalte \"Runden max\" nennt den größten Wert je Netzart).")
 
 st.markdown("---")
 
@@ -311,8 +312,8 @@ if st.session_state.get("headway_on"):
     c1, c2 = st.columns([3, 2])
     c1.plotly_chart(build_headway(hrows), width="stretch", key="headway_chart")
     c2.table({"Takt [min]": [str(r["headway"]) for r in hrows], "Fahrzeit [min]": [f"{r['journey']:.1f}" for r in hrows], "Front": [f"{r['front']:.2f}" for r in hrows]})
-    st.caption(f"6 × 6-Stadtnetz mit Fußwegen (5 min je Block), Mittel über 5 Fahrpläne. Die schnellste Verbindung braucht bei Takt {hrows[0]['headway']} im Mittel {hrows[0]['journey']:.1f} min, bei Takt {hrows[-1]['headway']} {hrows[-1]['journey']:.1f} min - nur {hrows[-1]['journey'] - hrows[0]['journey']:.1f} min mehr, weil bei seltenem Takt "
-               f"zu Fuß gehen die bessere Antwort wird: die mittlere Zahl Fahrten der schnellsten Verbindung sinkt von {hrows[0]['trips']:.2f} auf {hrows[-1]['trips']:.2f}, die Front von {hrows[0]['front']:.2f} auf {hrows[-1]['front']:.2f} Punkte. Der Fahrplan wird dabei sechsmal kleiner ({_num(hrows[0]['stop_times'])} auf {_num(hrows[-1]['stop_times'])} Haltezeiten).")
+    st.caption(f"6 × 6-Stadtnetz mit Fußwegen (5 min je Block), Mittel über 5 Fahrpläne. Die schnellste Verbindung braucht bei Takt {hrows[0]['headway']} im Mittel {hrows[0]['journey']:.1f} min, bei Takt {hrows[-1]['headway']} {hrows[-1]['journey']:.1f} min - nur {hrows[-1]['journey'] - hrows[0]['journey']:.1f} min mehr. "
+               f"Der Fußweg fängt den seltenen Takt auf (ohne Fußwege stiege die Fahrzeit bei denselben Takten von 15.4 auf 31.6 min): die mittlere Zahl Fahrten der schnellsten Verbindung sinkt von {hrows[0]['trips']:.2f} auf {hrows[-1]['trips']:.2f}, die Front von {hrows[0]['front']:.2f} auf {hrows[-1]['front']:.2f} Punkte. Der Fahrplan wird dabei sechsmal kleiner ({_num(hrows[0]['stop_times'])} auf {_num(hrows[-1]['stop_times'])} Haltezeiten).")
 
 st.markdown("---")
 
@@ -326,8 +327,8 @@ if st.session_state.get("scan_on"):
     c1.plotly_chart(build_scan(srows), width="stretch", key="scan_chart")
     c2.table({"Netz": [f"{'Stadt' if r['key'] == 'city' else 'Zufall'} {r['n']:.0f}" for r in srows], "RAPTOR": [_num(r["raptor"]) for r in srows], "Connection Scan": [_num(r["csa"]) for r in srows]})
     st.caption(f"Mittel über 40 Paare in 3 Fahrplänen, ohne Fußwege, nur erreichbare Paare (Ergebnis in jedem Fall mit dem Connection Scan verglichen). RAPTOR scannt im 7 × 7-Stadtnetz im Mittel {_num(srows[3]['raptor'])} Halte, das Connection Scan {_num(srows[3]['csa'])} Verbindungen - bei {_num(srows[3]['stop_times'])} Haltezeiten im ganzen Fahrplan. "
-               f"Der Unterschied ist klein: in kleinen Netzen ist das Connection Scan sogar etwas schneller ({_num(srows[0]['csa'])} gegen {_num(srows[0]['raptor'])} im 4 × 4-Netz). Bei den Zufalls-Linien (wenige, lange Linien) scannt RAPTOR nur {srows[5]['raptor'] / srows[5]['csa']:.0%} so viel wie das Connection Scan ({_num(srows[5]['raptor'])} gegen {_num(srows[5]['csa'])}); "
-               "das Connection Scan liefert zudem nur die früheste Ankunft, RAPTOR die ganze Front.")
+               f"Der Unterschied ist klein: im 4 × 4-Netz scannt das Connection Scan sogar etwas weniger ({_num(srows[0]['csa'])} Verbindungen gegen {_num(srows[0]['raptor'])} Halte). Bei den Zufalls-Linien (wenige, lange Linien) scannt RAPTOR nur {srows[5]['raptor'] / srows[5]['csa']:.0%} so viel wie das Connection Scan ({_num(srows[5]['raptor'])} gegen {_num(srows[5]['csa'])}); "
+               "das hier gebaute Connection Scan liefert zudem nur die früheste Ankunft, RAPTOR die ganze Front.")
 
 st.markdown("---")
 
@@ -353,11 +354,11 @@ st.markdown(
     """
 | Annahme | Was passiert, wenn sie verletzt ist | Wer setzt an |
 |---|---|---|
-| **Keine Fahrt überholt eine andere** | Auf einer Linie müssen spätere Fahrten an jedem Halt später sein; sonst ist die früheste passende Fahrt nicht mehr die mit der kleinsten Nummer. Überholende Züge werden in Linien mit gleicher Halteabfolge aufgeteilt (Literatur). | Aufteilung der Linien |
+| **Keine Fahrt überholt eine andere** | Auf einer Linie müssen spätere Fahrten an jedem Halt später sein; sonst ist die früheste passende Fahrt nicht mehr die mit der kleinsten Nummer. Überholende Züge müsste man auf getrennte Linien aufteilen (nicht gebaut). | Aufteilung der Linien |
 | **Fußwege sind abgeschlossen** | Nach einer Fahrt darf man einmal zu Fuß gehen, und dieser Weg muss so weit reichen wie jede Kette von Wegen - sonst kann eine spätere Fahrt an einem zu Fuß erreichten Halt verdeckt werden. Die Demo schließt die Fußwege ab (beliebig weit gehen, aber nur einmal); auf kleinen Radius beschränkt würde RAPTOR Verbindungen verpassen. | abgeschlossene Fußwegrelation |
-| **Der Fahrplan ist bekannt und starr** | Verspätungen und Ausfälle machen die Labels ungültig; RAPTOR wird für jede Abfrage neu gerechnet (das ist billig), Vorberechnung gibt es nicht. Echte Fahrpläne haben Kalender, Zeitzonen, Umsteigezeiten je Bahnhof und Fahrzeugumläufe (Literatur, nicht gebaut). | Verspätungsmodelle |
-| **Zwei Ziele: Ankunft und Fahrten** | Weitere Ziele (Preis, Komfort, Fußweg) machen die Front größer; die Ziel-Zahl der Fahrten ist hier die Rundenzahl. Mit Zielen, die keine Runde sind, braucht man Labels wie im Mehrkriterien-Routing. | McRAPTOR (Literatur), Mehrkriterien-Demo |
-| **Erfundene Netze sind wie echte** | Die erfundenen Netze (Raster, Zufallslinien) haben selten Zielkonflikte: im 6 × 6-Netz ohne Fußwege haben nur 3 % der Paare mehr als einen Punkt auf der Front. Echte Netze mit Schnellbahn und Nebenlinien haben mehr - die Demo zeigt das am kleinen Netz. | echte Fahrplandaten (GTFS, nicht verwendet) |
+| **Der Fahrplan ist bekannt und starr** | Verspätungen und Ausfälle machen die Labels ungültig; RAPTOR wird für jede Abfrage neu gerechnet (das ist billig), Vorberechnung gibt es nicht. Echte Fahrpläne haben Kalender, Zeitzonen, Umsteigezeiten je Bahnhof und Fahrzeugumläufe (nicht gebaut). | Verspätungsmodelle |
+| **Zwei Ziele: Ankunft und Fahrten** | Weitere Ziele (Preis, Komfort, Fußweg) machen die Front größer; die Ziel-Zahl der Fahrten ist hier die Rundenzahl. Mit Zielen, die keine Runde sind, braucht man Labels wie im Mehrkriterien-Routing. | McRAPTOR (Delling u. a.), Mehrkriterien-Demo |
+| **Erfundene Netze sind wie echte** | Ohne Fußwege haben bei Takt 10 im 6 × 6-Raster 3 % der Paare mehr als einen Punkt auf der Front, bei den Zufalls-Linien mit 40 Halten und 16 Linien 11 %; mit 10 min Fußweg je Block sind es im Raster 95 %. Wie oft echte Netze Zielkonflikte haben, ist hier nicht gemessen. | echte Fahrplandaten (GTFS, nicht verwendet) |
 """
 )
 st.caption("Damit endet die Kürzeste-Wege-Linie. Gebaut sind: Breitensuche, Dijkstra, bidirektionale Suche, Contraction Hierarchies, Bellman-Ford, Floyd-Warshall, Johnson, Mehrkriterien-Routing, zeitabhängiges Routing, Hub Labeling, Customizable Contraction Hierarchies und RAPTOR.")
@@ -372,15 +373,17 @@ Fußwege $f(p,q)\ge0$ sind transitiv abgeschlossen: $f(p,r)\le f(p,q)+f(q,r)$ (s
 
 **Ziel.** Bei Abfahrtszeit $\tau_0$ am Start $s$: $\tau_k(p)$ = früheste Ankunft an $p$ mit **höchstens $k$ Fahrten**. Gesucht ist die Menge der Paare $(k,\tau_k(t))$ mit $\tau_k(t)<\tau_{k-1}(t)$ - die Pareto-Menge aus Fahrten und Ankunft.
 
-**Runde $k$.** Ausgehend von $\tau_{k-1}$: für jede Linie $r$ und jeden Halt $p_i$ mit verbessertem $\tau_{k-1}(p_i)$ wird $r$ ab dem frühesten solchen $i$ gescannt. Man hält die aktuelle Fahrt $e$; an $p_j$ gilt (a) $\tau_k(p_j)\leftarrow\min(\tau_k(p_j),\,\text{time}(e,j))$, (b) ist $\tau_{k-1}(p_j)+\Delta\le\text{time}(e',j)$ für eine frühere Fahrt $e'$ von $r$ (gefunden per Suche in der Spalte der Zeiten), wird $e'$ die aktuelle Fahrt. Danach $\tau_k(q)\leftarrow\min(\tau_k(q),\tau_k(p)+f(p,q))$.
+**Zwei Ankünfte.** Je Halt führt die Demo die früheste Ankunft **zu Fuß** (oder am Start) $\tau^{F}_k(p)$ und die früheste **mit einer Fahrt** $\tau^{T}_k(p)$; es ist $\tau_k=\min(\tau^{F}_k,\tau^{T}_k)$. Einsteigen kann man ab $\beta_k(p)=\min(\tau^{F}_k(p),\,\tau^{T}_k(p)+\Delta)$: die Umsteigezeit $\Delta$ (hier 2 Minuten) gilt nur nach einer Fahrt.
+
+**Runde $k$.** Ausgehend vom Stand $k-1$: für jede Linie $r$, die einen Halt bedient, an dem sich in der Vorrunde etwas verbessert hat, wird $r$ ab dem frühesten solchen Halt gescannt. Man hält die aktuelle Fahrt $e$; an $p_j$ gilt (a) $\tau^{T}_k(p_j)\leftarrow\min(\tau^{T}_k(p_j),\,\text{time}(e,j))$, (b) ist $\beta_{k-1}(p_j)\le\text{time}(e',j)$ für eine frühere Fahrt $e'$ von $r$ (gefunden per Suche in der Spalte der Zeiten), wird $e'$ die aktuelle Fahrt. Danach $\tau^{F}_k(q)\leftarrow\min(\tau^{F}_k(q),\,\tau^{T}_k(p)+f(p,q))$ von den in dieser Runde mit einer Fahrt erreichten Halten $p$ aus.
 
 **Korrektheit.** Induktion über $k$: Eine Verbindung mit $k$ Fahrten besteht aus einer Verbindung mit $k-1$ Fahrten bis zu einem Halt $p$ (Ankunft $\ge\tau_{k-1}(p)$) und einer Fahrt ab $p$. Wegen des fehlenden Überholens ist die früheste erreichbare Fahrt der Linie an $p$ optimal, und jede Fahrt, die dort später einsteigt, kommt an keinem folgenden Halt früher an. Der Abschluss der Fußwege sorgt dafür, dass ein einziger Fußweg nach der Fahrt genügt.
 
-**Schranken.** Ein Label wird nur gesetzt, wenn es besser ist als $\tau^*(p)=\min_{k'\le k}\tau_{k'}(p)$ und als die beste Ankunft am Ziel; sonst wäre die Verbindung dominiert. Bei der Bereichsabfrage muss die Schranke je Runde gelten ($\tau_k$, nicht $\min$ über alle Runden), weil Labels aus späteren Abfahrten mit mehr Fahrten sonst gleich frühe Ankünfte mit weniger Fahrten verdecken würden.
+**Schranken.** Eine Fahrt-Ankunft wird nur gesetzt, wenn sie früher ist als die bisher beste Ankunft $\tau^*(p)=\min_{k'\le k}\tau_{k'}(p)$ und als die beste Ankunft am Ziel. Eine Fuß-Ankunft wird gesetzt, wenn sie früher ist als die bisherige Fuß-Ankunft, früher als die bisherige Fahrt-Ankunft plus $\Delta$ und früher als die beste Zielankunft: auch ohne früher anzukommen kann sie den früheren Einstieg erlauben. Bei der Bereichsabfrage muss die Schranke je Runde gelten ($\tau_k$, nicht $\min$ über alle Runden), weil Labels aus späteren Abfahrten mit mehr Fahrten sonst gleich frühe Ankünfte mit weniger Fahrten verdecken würden.
 
-**Bereichsabfrage.** Man arbeitet die Abfahrtszeiten von der spätesten zur frühesten ab und behält die Labels: wer später abfährt, kann bei früherer Abfahrt am Start warten, alle Labels bleiben also gültige obere Schranken.
+**Bereichsabfrage.** Man arbeitet die Abfahrtszeiten (hier alle 5 Minuten) von der spätesten zur frühesten ab und behält die Labels: wer später abfährt, kann bei früherer Abfahrt am Start warten, alle Labels bleiben also gültige obere Schranken.
 
-**Aufwand.** Jede Runde scannt jede Linie höchstens einmal, ab dem frühesten verbesserten Halt: $O(K\cdot\sum_r|r|)$ Halte plus die Suche nach der frühesten Fahrt (Lehrbuchwert; gemessen: siehe Experimente).
+**Aufwand.** Jede Runde scannt jede Linie höchstens einmal, ab dem frühesten verbesserten Halt. Delling u. a. geben $O\big(K(\sum_r|r|+|T|+|F|)\big)$ an ($T$ Fahrten, $F$ Fußwege, $K$ Runden); diese Umsetzung sucht die früheste Fahrt je Halt per Binärsuche (gemessen: siehe Experimente).
 
 Implementiert in `rp_timetable.py` (Fahrplan, Fußwegabschluss, Erzeuger), `rp_algorithm.py` (RAPTOR, Bereichsabfrage, naive Referenz und Connection Scan), `rp_evaluation.py` (Kennzahlen, Front, Bildfolge, Experimente).
         """
