@@ -85,6 +85,17 @@ Eine Fahrplanauskunft ist kein Kürzeste-Wege-Problem mit festen Kosten: eine "K
 Es braucht weder Warteschlange noch Graphen - nur die Linien und ihre Fahrten. Die Zahl der Runden ist die Zahl der Fahrten, und jede weitere Fahrt muss die Ankunft verbessern, sonst gehört sie nicht zur Front.
 """
 )
+
+# erklaerseite:einfach:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/frueher-oder-umsteigen-erklaert.json, nicht von Hand ändern)
+with st.expander("💬 In einfachen Worten"):
+    st.markdown(
+        """
+Mit Bus und Bahn gibt es zwei Wünsche, die sich widersprechen können: früh ankommen und selten umsteigen. Dann gibt es nicht die eine beste Verbindung, sondern mehrere, von denen keine in beidem besser ist. Die Demo findet sie in Runden. Die erste Runde prüft, wohin man mit einer einzigen Fahrt kommt, die nächste, wohin man mit einer weiteren Fahrt kommt, und so fort. Jedes Mal, wenn das Ziel früher erreicht wird, ist das eine neue Antwort. Ein zweites Verfahren prüft die früheste Ankunft zur Kontrolle. Alle Fahrpläne sind erfunden.
+
+[Ausführlich und verständlich erklärt, mit Fachteil](https://sebastianhanisch.net/frueher-oder-umsteigen-erklaert.html)
+        """
+    )
+# erklaerseite:einfach:end
 st.caption(
     "Anders als die Fall-Demos im Portfolio, die an einem Anwendungsfall mehrere Verfahren vergleichen, zeigt diese Demo - zwölftes und letztes Stück der Kürzeste-Wege-Linie der \"Konzepte\"-Reihe, Kind von Mehrkriterien-Routing und Dijkstra - **ein** Verfahren an einem wachsenden Beispiel. "
     "Das Verfahren geht auf Delling, Pajor und Werneck (2012) zurück, die Referenz auf das Connection Scan (Dibbelt, Pajor, Strasser, Wagner 2013); alle Fahrpläne, Netze und Zahlen dieser Demo sind eigene Konstruktionen und Messungen - keine echten Fahrplandaten (kein GTFS)."
@@ -366,6 +377,26 @@ st.caption("Damit endet die Kürzeste-Wege-Linie. Gebaut sind: Breitensuche, Dij
 st.markdown("---")
 
 with st.expander("📐 Mathematische Formulierung"):
+    # erklaerseite:lesehilfe:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/frueher-oder-umsteigen-erklaert.json, nicht von Hand ändern)
+    st.markdown(
+        r"""
+**Lesehilfe.** Gegeben ist ein Fahrplan aus Haltestellen, Linien mit Fahrten und Fußwegen, dazu Start, Ziel und Abfahrtszeit. Gesucht ist die Menge der sinnvollen Paare aus Zahl der Fahrten und Ankunftszeit.
+
+| Symbol | Bedeutung |
+|---|---|
+| $P$, $R$ | Haltestellen und Linien |
+| $p$, $q$, $p_j$ | eine Haltestelle; $p_j$ ist die $j$-te Haltestelle einer Linie |
+| $k$, $K$ | Runde beziehungsweise Zahl der Fahrten; Zahl der Runden |
+| $\tau_k(p)$ | früheste Ankunft an $p$ mit höchstens $k$ Fahrten |
+| $\tau_0$ | Abfahrtszeit am Start $s$; $t$ ist das Ziel |
+| $\text{time}(e,j)$ | Zeit der Fahrt $e$ am $j$-ten Halt ihrer Linie |
+| $f(p,q)$ | Gehzeit zu Fuß von $p$ nach $q$ |
+| $\Delta$ | Mindestumsteigezeit nach einer Fahrt |
+
+[Schritt für Schritt erklärt, mit Herleitung und Literatur](https://sebastianhanisch.net/frueher-oder-umsteigen-erklaert.html#fachleute)
+        """
+    )
+    # erklaerseite:lesehilfe:end
     st.markdown(
         r"""
 **Modell.** Haltestellen $P$, Linien $R$ mit Halteabfolge $(p_0,\dots,p_{\ell-1})$ und Fahrten $T_r=(\text{trip}_1,\dots)$; $\text{time}(\text{trip},i)$ ist die Zeit der Fahrt am Halt $p_i$. Ohne Überholen gilt $\text{time}(\text{trip}_a,i)\le \text{time}(\text{trip}_b,i)$ für $a<b$ an jedem $i$.
